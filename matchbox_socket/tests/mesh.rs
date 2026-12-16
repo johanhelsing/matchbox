@@ -170,6 +170,26 @@ async fn dropping_a_socket_disconnects_its_peer() {
 }
 
 #[tokio::test]
+async fn interrupted_handshakes_keep_connected_peers() {
+    let server = Server::start();
+    let (mut a, mut b, a_id, b_id) = connect_pair(&server).await;
+
+    // Leave at various stages of the handshake. It's a channel closing before it opened that
+    // matters, but when that happens depends on the machine.
+    for delay in (0..500).step_by(25) {
+        let (c, _c_loop) = connect(&server);
+        sleep(Duration::from_millis(delay)).await;
+        drop(c);
+    }
+
+    a.channel_mut(0).send(b"still here".to_vec().into(), b_id);
+    assert_eq!(
+        wait_for_packets(&mut b).await,
+        vec![(a_id, b"still here".to_vec().into())]
+    );
+}
+
+#[tokio::test]
 async fn signaling_loss_keeps_connected_peers() {
     let mut server = Server::start();
     let (mut a, mut b, a_id, b_id) = connect_pair(&server).await;

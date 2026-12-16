@@ -503,7 +503,7 @@ fn new_senders_and_receivers<T>(
         .unzip()
 }
 
-async fn complete_handshake<T: Future<Output = ()>>(
+async fn complete_handshake<T: Future<Output = bool>>(
     trickle: &CandidateTrickle,
     connection: &Arc<dyn PeerConnection>,
     peer_signal_rx: UnboundedReceiver<PeerSignal>,
@@ -524,7 +524,11 @@ async fn complete_handshake<T: Future<Output = ()>>(
 
     loop {
         select! {
-            _ = wait_for_channels => {
+            ready = wait_for_channels => {
+                if !ready {
+                    debug!("data channel closed during handshake");
+                    return None;
+                }
                 break;
             },
             // The connection failed or a channel closed before all of them opened

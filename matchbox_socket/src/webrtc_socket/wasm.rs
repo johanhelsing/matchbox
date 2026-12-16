@@ -470,7 +470,7 @@ async fn complete_handshake(
     signal_peer: SignalPeer,
     conn: RtcPeerConnection,
     received_candidates: Vec<String>,
-    mut data_channels_ready_fut: Pin<Box<futures::future::Fuse<impl Future<Output = ()>>>>,
+    mut data_channels_ready_fut: Pin<Box<futures::future::Fuse<impl Future<Output = bool>>>>,
     mut peer_signal_rx: UnboundedReceiver<PeerSignal>,
     peer_disconnected_rx: &mut Receiver<()>,
     signaled: SignaledCandidates,
@@ -509,9 +509,9 @@ async fn complete_handshake(
     debug!("waiting for data channels to open");
     let channels_ready = loop {
         select! {
-            _ = data_channels_ready_fut => {
-                debug!("data channels ready");
-                break true;
+            ready = data_channels_ready_fut => {
+                debug!("data channels ready: {ready}");
+                break ready;
             }
             // The connection failed or a channel closed before all of them opened
             _ = peer_disconnected_rx.next() => {
